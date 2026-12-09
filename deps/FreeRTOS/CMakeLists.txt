@@ -20,12 +20,3 @@ target_include_directories(free_rtos PUBLIC
 target_link_libraries(free_rtos PUBLIC
     stm32_cmsis
 )
-
-target_compile_options(free_rtos PRIVATE
-    -mcpu=cortex-m4
-    -mthumb
-    -mfpu=fpv4-sp-d16
-    -mfloat-abi=hard
-    -ffunction-sections
-    -fdata-sections
-)

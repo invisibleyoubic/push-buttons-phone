@@ -12,7 +12,7 @@ add_executable(${PROJECT_NAME}
     src/main.c
     src/setup.c
     src/i2c.c
-    src/spi.c
+    # src/spi.c
     src/uart.c
     src/system_stm32f4xx.c
     startup/startup_stm32f411xe.s
@@ -31,25 +31,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 target_link_options(${PROJECT_NAME} PRIVATE
     -T${CMAKE_SOURCE_DIR}/linker/STM32F411CEUX_FLASH.ld
-
-    -mcpu=cortex-m4
-    -mthumb
-    -mfpu=fpv4-sp-d16
-    -mfloat-abi=hard
-
     -Wl,--gc-sections
     -Wl,-Map=${PROJECT_NAME}.map
 )
 
 target_compile_options(${PROJECT_NAME} PRIVATE
-    -mcpu=cortex-m4
-    -mthumb
-    -mfpu=fpv4-sp-d16
-    -mfloat-abi=hard
-
-    -ffunction-sections
-    -fdata-sections
-
     -Wall
     -Wextra
     -Wpedantic
@@ -70,10 +56,4 @@ target_compile_options(${PROJECT_NAME} PRIVATE
     -Wformat-security
     -Wswitch-enum
     -Wdouble-promotion
-
-    -ffunction-sections
-    -fdata-sections
-    -fno-common
-    
-    -Wl,--gc-sections
 )

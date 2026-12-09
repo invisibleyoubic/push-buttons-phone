@@ -6,6 +6,7 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(TOOLCHAIN_PREFIX arm-none-eabi)
 
 set(CMAKE_C_COMPILER   ${TOOLCHAIN_PREFIX}-gcc)
+set(CMAKE_CXX_COMPILER ${TOOLCHAIN_PREFIX}-g++)
 set(CMAKE_ASM_COMPILER ${TOOLCHAIN_PREFIX}-gcc)
 
 set(CMAKE_AR      ${TOOLCHAIN_PREFIX}-ar)
@@ -14,3 +15,12 @@ set(CMAKE_OBJDUMP ${TOOLCHAIN_PREFIX}-objdump)
 set(CMAKE_SIZE    ${TOOLCHAIN_PREFIX}-size)
 
 set(CMAKE_EXECUTABLE_SUFFIX ".elf")
+
+set(MCU_FLAGS "-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard")
+set(SECTION_FLAGS "-ffunction-sections -fdata-sections -fno-common")
+
+set(CMAKE_C_FLAGS_INIT   "${MCU_FLAGS} ${SECTION_FLAGS}")
+set(CMAKE_CXX_FLAGS_INIT "${MCU_FLAGS} ${SECTION_FLAGS} -fno-exceptions -fno-rtti")
+set(CMAKE_ASM_FLAGS_INIT "${MCU_FLAGS}")
+
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${MCU_FLAGS}")

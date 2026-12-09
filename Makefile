@@ -2,6 +2,7 @@ BUILD_DIR:=build
 TOOLCHAIN:=cmake/arm-none-eabi.cmake
 DEBUG:=1
 BUILD_TYPE:=Debug
+NPROC:=16
 
 CMAKE:=cmake
 
@@ -28,7 +29,7 @@ obj_copy:
 
 .PHONY: build
 build: conf
-	$(CMAKE) --build $(BUILD_DIR)
+	$(CMAKE) --build $(BUILD_DIR) -j $(NPROC)
 
 .PHONY: clean
 clean:

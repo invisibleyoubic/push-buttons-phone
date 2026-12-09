@@ -30,12 +30,3 @@ target_link_libraries(stm32_ll PUBLIC
 target_compile_definitions(stm32_ll PUBLIC
     USE_FULL_LL_DRIVER
 )
-
-target_compile_options(stm32_ll PRIVATE
-    -mcpu=cortex-m4
-    -mthumb
-    -mfpu=fpv4-sp-d16
-    -mfloat-abi=hard
-    -ffunction-sections
-    -fdata-sections
-)
