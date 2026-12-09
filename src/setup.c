@@ -131,9 +131,5 @@ uint8_t setup_clock(void) {
     LL_RCC_SetSysClkSource(LL_RCC_SYS_CLKSOURCE_PLL);
     while (LL_RCC_SYS_CLKSOURCE_STATUS_PLL != LL_RCC_GetSysClkSource()) {}
 
-    // I2C
-    LL_RCC_PLLI2S_Enable();
-    while (0u == LL_RCC_PLLI2S_IsReady()) {}
-
     return 0;
 }

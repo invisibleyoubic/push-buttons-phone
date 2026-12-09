@@ -8,6 +8,7 @@
 uint8_t i2c_init(void) {
     LL_I2C_InitTypeDef i2c_struct;
     LL_I2C_StructInit(&i2c_struct);
+    i2c_struct.ClockSpeed = 400000;
     return (uint8_t)LL_I2C_Init(I2C1, &i2c_struct);
 }
 

@@ -36,4 +36,6 @@ target_compile_options(stm32_ll PRIVATE
     -mthumb
     -mfpu=fpv4-sp-d16
     -mfloat-abi=hard
+    -ffunction-sections
+    -fdata-sections
 )

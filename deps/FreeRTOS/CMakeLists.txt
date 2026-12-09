@@ -3,6 +3,7 @@ add_library(free_rtos STATIC
     src/queue.c
     src/list.c
     src/timers.c
+    src/stream_buffer.c
 
     portable/GCC/ARM_CM4F/port.c
     portable/MemMang/heap_4.c
@@ -25,4 +26,6 @@ target_compile_options(free_rtos PRIVATE
     -mthumb
     -mfpu=fpv4-sp-d16
     -mfloat-abi=hard
+    -ffunction-sections
+    -fdata-sections
 )
