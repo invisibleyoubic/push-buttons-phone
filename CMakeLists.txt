@@ -12,6 +12,7 @@ add_executable(${PROJECT_NAME}
     src/main.c
     src/setup.c
     src/i2c.c
+    src/spi.c
     src/uart.c
     src/system_stm32f4xx.c
     startup/startup_stm32f411xe.s
@@ -25,6 +26,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     stm32_cmsis
     stm32_ll
     free_rtos
+    u8g2
 )
 
 target_link_options(${PROJECT_NAME} PRIVATE
