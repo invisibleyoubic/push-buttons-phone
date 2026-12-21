@@ -31,3 +31,5 @@ I'm not planning to implement the Internet connection now
 
 
 I'll complete architecture overview and roadmap of development later
+
+Now you can find my architecture and stages of development in the `documentation` folder. It's only in Russian now - I'll translate it to English later
