@@ -13,10 +13,11 @@ target_compile_definitions(stm32_cmsis INTERFACE
 add_library(freertos_config INTERFACE)
 
 target_include_directories(freertos_config INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/config
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/config
 )
 
 add_library(${PROJECT_NAME} OBJECT
+    src/board.c
     src/clock.c
     src/gpio.c
     src/i2c.c
@@ -25,11 +26,16 @@ add_library(${PROJECT_NAME} OBJECT
     startup/startup_stm32f411xe.s
 )
 
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
 target_link_libraries(${PROJECT_NAME}
     PUBLIC
         cp-bsp
     PRIVATE
         cp-warnings
+        freertos_config
         stm32_ll
 )
 

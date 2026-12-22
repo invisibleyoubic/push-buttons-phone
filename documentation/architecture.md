@@ -375,19 +375,24 @@ One project-wide status type, instead of a different `uint8_t` meaning in every
 file:
 
 ```c
+/* sources/core/include/core/errors.h */
 typedef enum {
-    STATUS_OK = 0,
-    STATUS_ERROR,        /* generic failure                         */
-    STATUS_TIMEOUT,      /* hardware did not answer in time         */
-    STATUS_NACK,         /* I2C device did not acknowledge          */
-    STATUS_BUSY,         /* resource is in use, try later           */
-    STATUS_BAD_PARAM,    /* caller passed something invalid         */
-    STATUS_NO_MEMORY,    /* buffer or queue is full                 */
-    STATUS_NOT_READY,    /* e.g. no SIM, no SD card                 */
-} status_t;
+    ERROR_OK = 0,
+    ERROR_TIMEOUT,       /* hardware did not answer in time         */
+    ERROR_INIT_GPIO,     /* which part of board_init() failed       */
+    ERROR_INIT_UART,
+    ERROR_INIT_I2C,
+} ErrorCode;
 ```
 
-Every function that can fail returns `status_t`, and every caller checks it.
+Codes to add when the first function needs them: `ERROR_NACK` (I2C device did not
+acknowledge), `ERROR_BUSY` (resource is in use, try later), `ERROR_BAD_PARAM`,
+`ERROR_NO_MEMORY` (buffer or queue is full), `ERROR_NOT_READY` (no SIM, no SD
+card).
+
+Every function that can fail returns `ErrorCode`, and every caller checks it. Two
+macros from `core/core.h` make this short: `CHECK(f())` passes the error of `f` up,
+`CHECKR(f(), ERROR_X)` replaces a foreign error code (LL, u8g2) with ours.
 
 ### 8.2 Errors vs bugs
 
@@ -403,7 +408,7 @@ Every function that can fail returns `status_t`, and every caller checks it.
 
 Every loop that waits for hardware (a flag, a response) has a timeout. Without a
 timeout, one disconnected wire freezes the whole task forever. With a timeout,
-you get `STATUS_TIMEOUT`, a log line, and a chance to recover.
+you get `ERROR_TIMEOUT`, a log line, and a chance to recover.
 
 ### 8.4 Recovery ladder
 
@@ -449,10 +454,11 @@ push-buttons-phone/
     bsp/
       include/bsp/  the contract: headers, the same for every board
       blackpill_f411/
-        src/        clock, gpio, i2c, uart, system_stm32f4xx
+        include/blackpill_f411/  headers of the board: board_config, clock, gpio
+        src/        board, clock, gpio, i2c, uart, system_stm32f4xx
         startup/    startup assembly (vector table)
         linker/     linker script
-        config/     FreeRTOSConfig.h
+        config/     FreeRTOSConfig.h (FreeRTOS includes it without a directory)
     drivers/        SSD1306, later u8g2 port, modem_io, sdcard, keypad
     services/       log, console, input, later modem, storage, audio, settings
     ui/             ui core, layout, strings, widgets, screens
@@ -464,8 +470,8 @@ push-buttons-phone/
 
 ### 9.1 Modules and who links whom
 
-A module is `CMakeLists.txt` + `src/` + `include/<module>/`. Headers are always
-included with the module name: `#include "bsp/uart.h"`, `#include "core/errors.h"`.
+A module is `CMakeLists.txt` + `src/` + `include/<module directory>/`. There are no
+headers in `src/`. Headers are always included with the module name: `#include "bsp/uart.h"`, `#include "core/errors.h"`.
 This also avoids name clashes, for example `bsp/timers.h` and `timers.h` from
 FreeRTOS.
 
@@ -488,11 +494,19 @@ because they depend on the chip: memory sizes, interrupt vectors, CPU clock.
 
 ### 9.2 How to add a board
 
-1. Copy `sources/bsp/blackpill_f411` to `sources/bsp/<board>`.
-2. Change the startup file, the linker script, `clock.c`, `gpio.c`,
-   `FreeRTOSConfig.h` and the chip name (`STM32F411xE`) in its `CMakeLists.txt`.
-   Keep the target names `cp-board` and `freertos_config`.
+1. Copy `sources/bsp/blackpill_f411` to `sources/bsp/<board>` and rename the
+   directory inside `include/` too.
+2. Change the startup file, the linker script, `clock.c`, the pin table in
+   `gpio.c`, `board_config.h` (CPU clock), `FreeRTOSConfig.h` and the chip name
+   (`STM32F411xE`) in its `CMakeLists.txt`. Keep the target names `cp-board` and
+   `freertos_config`.
 3. `make clean && make BOARD=<board>`.
+
+The rest of the firmware needs only the functions from `bsp/*.h`. `board_init()`
+from `bsp/board.h` starts everything in the right order: pins first, so that the
+LED can show an error, then the clock, then UART and I2C. `clock.h` and `gpio.h`
+in `include/<board>/` are private to the board: code outside of the board includes
+only `bsp/*.h`.
 
 If the CPU is not a Cortex-M4F, it also needs its own toolchain file (`-mcpu` and
 FPU flags; pass it with `make TOOLCHAIN=...`) and another FreeRTOS port in
@@ -514,11 +528,12 @@ includes the same `bsp/*.h` and, for example, stores the sent bytes in an array.
 - One module = one `.c` + one `.h` with the same name.
 - Every public function starts with the module name: `uart1_write()`,
   `log_write()`, `ui_push()`, `modem_request_dial()`.
-- Types end with `_t`: `status_t`, `ui_event_t`.
+- Types in the code are CamelCase: `ErrorCode`, `PinConfig`. Examples in these
+  documents still use the `_t` style (`ui_event_t`).
 - Macros and constants are UPPER_CASE.
 - Functions and variables used only inside one file are `static`.
-- Pin names live in one place (`pins.h` of the board), not scattered as
-  `GPIOB, LL_GPIO_PIN_0` across the code.
+- Pins live in one place: the table in `gpio.c` of the board, one line per pin,
+  not scattered as `GPIOB, LL_GPIO_PIN_0` across the code.
 
 
 ## 10. Portability (ESP32, other displays)
@@ -581,7 +596,7 @@ it "work queues"; in FreeRTOS it is "notify a task from the ISR".
 ### 11.5 Configuration in one place
 
 Pins, clock speeds, buffer sizes, task priorities and stack sizes live in a few
-configuration headers (`pins.h`, `app_config.h`, `FreeRTOSConfig.h`), not as
+configuration files (`board_config.h`, `FreeRTOSConfig.h`, the pin table), not as
 magic numbers inside the code. When a second board appears, there is one place
 to change. Compiler flags work the same way: set common flags once (for example
 in an INTERFACE CMake target that all libraries link to), not copied into every
@@ -622,12 +637,7 @@ Found while reviewing the code before stage 1. Fixing them is part of stage 1.
 1. **No timeouts.** All `while (!flag) {}` loops in `i2c.c` and `uart.c` wait
    forever, and I2C does not check for NACK (the AF flag). An unplugged display
    freezes the task.
-2. **Heap is 4 KB.** `configTOTAL_HEAP_SIZE 4096` is not enough for the planned
-   tasks. Stack overflow checking is disabled.
-3. **Tickless idle is on.** With `configUSE_TICKLESS_IDLE 1` the CPU sleeps in
-   idle, which can disturb debugging (the debugger may lose the connection).
-   Turn it off during development and back on when working on power saving.
-4. **CPU and section flags live in `stm32_cmsis`.** The flags
+2. **CPU and section flags live in `stm32_cmsis`.** The flags
    `-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
    -ffunction-sections -fdata-sections` are INTERFACE options of `stm32_cmsis`,
    so only targets that link `stm32_cmsis` get them. Libraries that do not need
@@ -641,6 +651,9 @@ Found while reviewing the code before stage 1. Fixing them is part of stage 1.
 
 ### 12.2 Fixed
 
+- **Heap was 4 KB, stack overflow checking was off**: now 32 KB, overflow and
+  malloc hooks are on (reasons for all values: stage 1, chapter 9).
+- **Tickless idle disturbed debugging**: off until we work on power saving.
 - **I2C ran at 5 kHz** (default of `LL_I2C_StructInit()`): now 400 kHz in
   `i2c_init()`, a 1 KB frame takes about 23 ms instead of 1.8 s.
 - **PLLI2S was enabled with the comment "I2C"**: removed from `setup_clock()`.
@@ -649,7 +662,7 @@ Found while reviewing the code before stage 1. Fixing them is part of stage 1.
   `sources/deps/FreeRTOS/CMakeLists.txt`.
 - **Libraries were built without `-ffunction-sections -fdata-sections`**: the
   flags now reach LL, FreeRTOS and the executable through `stm32_cmsis` (see
-  open item 4 for the remaining part).
+  open item 2 for the remaining part).
 
 
 ## 13. Glossary

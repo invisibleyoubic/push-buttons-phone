@@ -41,7 +41,7 @@ static void check_passes_ok(void) {
 
 static void check_returns_error_and_calls_once(void) {
     calls = 0;
-    EXPECT_EQ(ERROR_INIT_TIMEOUT, use_check(ERROR_INIT_TIMEOUT));
+    EXPECT_EQ(ERROR_TIMEOUT, use_check(ERROR_TIMEOUT));
     EXPECT_EQ(1, calls);
 }
 

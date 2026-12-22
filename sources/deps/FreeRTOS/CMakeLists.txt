@@ -10,6 +10,7 @@ add_library(${PROJECT_NAME} STATIC
     src/list.c
     src/timers.c
     src/stream_buffer.c
+    src/event_groups.c
 
     portable/GCC/ARM_CM4F/port.c
     portable/MemMang/heap_4.c

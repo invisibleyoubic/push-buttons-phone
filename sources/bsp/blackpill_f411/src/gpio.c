@@ -1,95 +1,51 @@
+#include <stddef.h>
+
+#include "stm32f4xx_ll_bus.h"
 #include "stm32f4xx_ll_gpio.h"
 
 #include "core/core.h"
 #include "core/errors.h"
-#include "bsp/gpio.h"
+#include "blackpill_f411/gpio.h"
+
+#define LED_PORT    GPIOC
+#define LED_PIN     LL_GPIO_PIN_13
+
+typedef struct {
+    GPIO_TypeDef *port;
+    LL_GPIO_InitTypeDef init;
+} PinConfig;
+
+static const PinConfig pins[] = {
+    // port       pin             mode                    speed                    output                    pull             af
+
+    // USART1 TX, RX
+    { GPIOA,    { LL_GPIO_PIN_9,  LL_GPIO_MODE_ALTERNATE, LL_GPIO_SPEED_FREQ_LOW,  LL_GPIO_OUTPUT_PUSHPULL,  LL_GPIO_PULL_UP, LL_GPIO_AF_7 } },
+    { GPIOA,    { LL_GPIO_PIN_10, LL_GPIO_MODE_ALTERNATE, LL_GPIO_SPEED_FREQ_LOW,  LL_GPIO_OUTPUT_PUSHPULL,  LL_GPIO_PULL_UP, LL_GPIO_AF_7 } },
+
+    // I2C1 SCL, SDA
+    { GPIOB,    { LL_GPIO_PIN_6,  LL_GPIO_MODE_ALTERNATE, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_OUTPUT_OPENDRAIN, LL_GPIO_PULL_NO, LL_GPIO_AF_4 } },
+    { GPIOB,    { LL_GPIO_PIN_7,  LL_GPIO_MODE_ALTERNATE, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_OUTPUT_OPENDRAIN, LL_GPIO_PULL_NO, LL_GPIO_AF_4 } },
+
+    // LED
+    { LED_PORT, { LED_PIN,        LL_GPIO_MODE_OUTPUT,    LL_GPIO_SPEED_FREQ_LOW,  LL_GPIO_OUTPUT_PUSHPULL,  LL_GPIO_PULL_NO, LL_GPIO_AF_0 } },
+};
 
 ErrorCode gpio_init(void) {
-    CHECK(gpio_a_init());
-    CHECK(gpio_b_init());
-    CHECK(gpio_c_init());
+    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOA);
+    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOB);
+    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOC);
 
-    return ERROR_OK;
-}
+    // active low for LED
+    LL_GPIO_SetOutputPin(LED_PORT, LED_PIN);
 
-ErrorCode gpio_a_init(void) {
-    LL_GPIO_InitTypeDef gpio_a_init_struct;
-    // A9
-    {
-        gpio_a_init_struct.Pin = LL_GPIO_PIN_9;
-        gpio_a_init_struct.Mode = LL_GPIO_MODE_ALTERNATE;
-        gpio_a_init_struct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
-        gpio_a_init_struct.Alternate = LL_GPIO_AF_7; // UART TX
-        gpio_a_init_struct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
-        gpio_a_init_struct.Pull = LL_GPIO_PULL_UP;
-
-        CHECKR(LL_GPIO_Init(GPIOA, &gpio_a_init_struct), ERROR_INIT_GPIO);
-    }
-
-    // A10
-    {
-        gpio_a_init_struct.Pin = LL_GPIO_PIN_10;
-        gpio_a_init_struct.Mode = LL_GPIO_MODE_ALTERNATE;
-        gpio_a_init_struct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
-        gpio_a_init_struct.Alternate = LL_GPIO_AF_7; // UART RX
-        gpio_a_init_struct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
-        gpio_a_init_struct.Pull = LL_GPIO_PULL_UP;
-
-        CHECKR(LL_GPIO_Init(GPIOA, &gpio_a_init_struct), ERROR_INIT_GPIO);
-    }
-
-    return ERROR_OK;
-}
-
-ErrorCode gpio_b_init(void) {
-    LL_GPIO_InitTypeDef gpio_b_init_struct;
-
-    // B6
-    {
-        gpio_b_init_struct.Pin = LL_GPIO_PIN_6;
-        gpio_b_init_struct.Mode = LL_GPIO_MODE_ALTERNATE;
-        gpio_b_init_struct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
-        gpio_b_init_struct.Alternate = LL_GPIO_AF_4; // I2C SCL
-        gpio_b_init_struct.OutputType = LL_GPIO_OUTPUT_OPENDRAIN;
-        gpio_b_init_struct.Pull = LL_GPIO_PULL_NO;
-
-        CHECKR(LL_GPIO_Init(GPIOB, &gpio_b_init_struct), ERROR_INIT_GPIO);
-    }
-
-    // B7
-    {
-        gpio_b_init_struct.Pin = LL_GPIO_PIN_7;
-        gpio_b_init_struct.Mode = LL_GPIO_MODE_ALTERNATE;
-        gpio_b_init_struct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
-        gpio_b_init_struct.Alternate = LL_GPIO_AF_4; // I2C SDA
-        gpio_b_init_struct.OutputType = LL_GPIO_OUTPUT_OPENDRAIN;
-        gpio_b_init_struct.Pull = LL_GPIO_PULL_NO;
-
-        CHECKR(LL_GPIO_Init(GPIOB, &gpio_b_init_struct), ERROR_INIT_GPIO);
-    }
-
-    return ERROR_OK;
-}
-
-ErrorCode gpio_c_init(void) {
-    LL_GPIO_InitTypeDef gpio_c_init_struct;
-
-    // C13
-    {
-        gpio_c_init_struct.Pin = LL_GPIO_PIN_13;
-        gpio_c_init_struct.Mode = LL_GPIO_MODE_OUTPUT;
-        gpio_c_init_struct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
-        gpio_c_init_struct.Alternate = LL_GPIO_AF_0;
-        gpio_c_init_struct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
-        gpio_c_init_struct.Pull = LL_GPIO_PULL_NO;
-
-        LL_GPIO_SetOutputPin(GPIOC, LL_GPIO_PIN_13);
-        CHECKR(LL_GPIO_Init(GPIOC, &gpio_c_init_struct), ERROR_INIT_GPIO);
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); ++i) {
+        LL_GPIO_InitTypeDef init = pins[i].init;
+        CHECKR(LL_GPIO_Init(pins[i].port, &init), ERROR_INIT_GPIO);
     }
 
     return ERROR_OK;
 }
 
 void gpio_led_toggle(void) {
-    LL_GPIO_TogglePin(GPIOC, LL_GPIO_PIN_13);
+    LL_GPIO_TogglePin(LED_PORT, LED_PIN);
 }

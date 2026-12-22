@@ -149,7 +149,7 @@ typedef struct {
     size_t      resp_len;
 } at_request_t;
 
-status_t at_exec(const at_request_t *req);  /* OK, ERROR, TIMEOUT, CME error */
+ErrorCode at_exec(const at_request_t *req);  /* OK, ERROR, TIMEOUT, CME error */
 ```
 
 Timeouts differ a lot: `AT` answers in milliseconds, `AT+CMGS` can take up to a

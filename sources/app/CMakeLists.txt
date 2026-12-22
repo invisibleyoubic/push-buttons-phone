@@ -8,7 +8,7 @@ set(FIRMWARE ${CMAKE_PROJECT_NAME})
 
 add_executable(${FIRMWARE}
     src/main.c
-    # src/hooks.c
+    src/hooks.c
 )
 
 target_include_directories(${FIRMWARE} PUBLIC

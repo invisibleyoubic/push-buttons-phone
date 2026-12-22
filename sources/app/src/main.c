@@ -4,35 +4,23 @@
 #include "FreeRTOS.h"
 #include "task.h"
 
+#include "app/hooks.h"
 #include "core/errors.h"
-#include "bsp/clock.h"
-#include "bsp/gpio.h"
+#include "bsp/board.h"
 #include "bsp/i2c.h"
 #include "bsp/uart.h"
 
-uint8_t ucHeap[configTOTAL_HEAP_SIZE];
 uint8_t display[1024];
 char log_buffer[32] = "255 | some string 1234567890\n\r";
 
 void blink(void *params);
 void on_off(void *params);
 void logger(void *params);
-void error(void);
 
 int main(void) {
-    if (ERROR_OK != clock_init())
-        error();
-    if (ERROR_OK != clock_peripheral_init())
-        error();
-    if (ERROR_OK != gpio_init())
-        error();
-
-    if (0u != i2c_init())
-        error();
+    if (ERROR_OK != board_init())
+        panic();
     i2c_turn_on();
-
-    if (0u != uart_init())
-        error();
 
     xTaskCreate(blink, "blink", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
     xTaskCreate(on_off, "on_off", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
@@ -40,22 +28,13 @@ int main(void) {
 
     vTaskStartScheduler();
 
-    for (;;);
-}
-
-void error(void) {
-    for (;;) {
-        gpio_led_toggle();
-        for (uint32_t i = 0; i < 2000000; ++i) {
-            asm volatile ("" ::: "memory");
-        }
-    }
+    panic();
 }
 
 void blink(void *params) {
     (void)params;
     for (;;) {
-        gpio_led_toggle();
+        board_led_toggle();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

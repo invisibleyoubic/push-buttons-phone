@@ -96,10 +96,10 @@ then says exactly which code it is about.
 ### 3.1 How serious projects support several boards
 
 - **One BSP per board:** `bsp/blackpill_f411/`, `bsp/esp32s3_devkit/`. Each
-  implements the same headers (`uart.h`, `spi.h`, `pins.h`, ...).
+  implements the same headers (`board.h`, `uart.h`, `spi.h`, ...).
 - **Build option for the board:** for example `cmake -DBOARD=blackpill_f411`.
   CMake then picks the right bsp folder, toolchain and linker script.
-- **Board description in one header** (`board.h`): which display, which modem,
+- **Board description in one header** (`board_config.h`): which display, which modem,
   which pins, which features exist (`HAS_SD_CARD`, `HAS_KEYPAD`).
 - **services/ and ui/ do not change.** If porting forces changes there, a
   hardware detail leaked into an upper layer; fix the layering instead of adding

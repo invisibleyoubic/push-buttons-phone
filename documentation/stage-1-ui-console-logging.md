@@ -170,7 +170,7 @@ Changes compared to the current `i2c.c`:
 2. **One generic function** instead of `i2c_turn_on()` and `i2c_send()`:
 
    ```c
-   status_t i2c1_write(uint8_t addr7, const uint8_t *data, size_t len);
+   ErrorCode i2c1_write(uint8_t addr7, const uint8_t *data, size_t len);
    ```
 
    The SSD1306 init sequence moves out of the driver: u8g2 sends it.
@@ -178,13 +178,13 @@ Changes compared to the current `i2c.c`:
 
    ```
    lock the bus mutex (if the scheduler is running)
-   generate START;            wait for SB   (timeout -> STATUS_TIMEOUT)
+   generate START;            wait for SB   (timeout -> ERROR_TIMEOUT)
    send address (addr7 << 1); wait for ADDR or AF
-       if AF (NACK): clear AF, generate STOP, return STATUS_NACK
+       if AF (NACK): clear AF, generate STOP, return ERROR_NACK
    clear ADDR (read SR1, then SR2)
    for each byte: wait for TXE (or AF); write the byte to DR
    wait for BTF; generate STOP
-   unlock the mutex; return STATUS_OK
+   unlock the mutex; return ERROR_OK
    ```
 
    On any error: generate STOP, and if the BUSY flag stays set, re-initialize
@@ -197,8 +197,8 @@ Changes compared to the current `i2c.c`:
 ### 4.3 SPI1
 
 ```c
-status_t spi1_init(void);                              /* master, mode 0, 8 bit */
-status_t spi1_write(const uint8_t *data, size_t len);  /* blocking for now      */
+ErrorCode spi1_init(void);                              /* master, mode 0, 8 bit */
+ErrorCode spi1_write(const uint8_t *data, size_t len);  /* blocking for now      */
 ```
 
 - SPI1 is on APB2 (96 MHz). The SSD1306 allows up to 10 MHz. Prescaler 16
@@ -242,7 +242,7 @@ for crash messages.
 ### 4.5 How serious projects do drivers
 
 - **The same API shape everywhere:** `xxx_init()`, `xxx_deinit()`, operations
-  that return `status_t`, no hidden global state visible outside the module.
+  that return `ErrorCode`, no hidden global state visible outside the module.
   When every driver looks the same, the code is easy to read and to replace.
 - **Three levels of a driver: polling -> interrupt -> DMA.**
   - Polling: the CPU waits for each byte. Simple and good for a start, but the
@@ -412,7 +412,7 @@ time.
 ```c
 /* main display, owned by the UI task */
 u8g2_Setup_ssd1306_128x64_noname_f(&g_main, U8G2_R0, byte_spi_cb, gpio_delay_cb);
-/* for SH1106:  u8g2_Setup_sh1106_128x64_noname_f(...)  - choose with a #define in pins.h */
+/* for SH1106:  u8g2_Setup_sh1106_128x64_noname_f(...)  - choose with a #define in board_config.h */
 u8g2_InitDisplay(&g_main);       /* sends the controller init sequence, display stays off */
 u8g2_SetPowerSave(&g_main, 0);   /* display on */
 
@@ -1321,29 +1321,43 @@ debugger stops exactly there.
   every millisecond. A log should read like a story of what the device did.
 
 
-## 9. FreeRTOS configuration changes
+## 9. FreeRTOS configuration
 
-In `sources/bsp/blackpill_f411/config/FreeRTOSConfig.h`:
+The file is `sources/bsp/blackpill_f411/config/FreeRTOSConfig.h`. **Done.** It has
+only options that are mandatory, differ from the kernel default, or are our own
+decision. The reasons:
 
-| Setting | Now | New | Why |
-|---|---|---|---|
-| `configTICK_RATE_HZ` | 100 | 1000 | 1 ms resolution for timeouts, animations and log timestamps |
-| `configMAX_PRIORITIES` | 5 | 7 | room for the priority plan in architecture.md |
-| `configTOTAL_HEAP_SIZE` | 4096 | 32 * 1024 | stacks and queues of all tasks |
-| `configCHECK_FOR_STACK_OVERFLOW` | 0 | 2 | catch stack overflows |
-| `configUSE_MALLOC_FAILED_HOOK` | 0 | 1 | catch heap exhaustion |
-| `configUSE_TRACE_FACILITY` | 0 | 1 | `uxTaskGetSystemState()` for `:tasks` |
-| `configTIMER_TASK_STACK_DEPTH` | 128 | 256 | timer callbacks may log |
-| `configUSE_TICKLESS_IDLE` | 1 | 0 | easier debugging; re-enable for power saving |
-| `configQUEUE_REGISTRY_SIZE` | 0 | 8 | debuggers can show queues by name |
-| `configASSERT(x)` | bkpt | `assert_failed(__FILE__, __LINE__)` | prints where it failed |
+| Setting | Value | Why |
+|---|---|---|
+| `configTICK_RATE_HZ` | 1000 | 1 ms resolution. With 100 Hz `pdMS_TO_TICKS(5)` is 0, so there is no delay at all |
+| `configUSE_PORT_OPTIMISED_TASK_SELECTION` | 1 | Cortex-M4 finds the highest ready priority with one instruction (CLZ) |
+| `configUSE_TICKLESS_IDLE` | 0 | sleep disturbs the debugger; turn it on when working on power saving |
+| `configMAX_PRIORITIES` | 7 | idle is 0, timers are 6, the plan is in architecture.md, 4.2 |
+| `configMINIMAL_STACK_SIZE` | 128 words | the idle task and very simple tasks such as blink |
+| `configTIMER_TASK_STACK_DEPTH` | 256 words | timer callbacks may log |
+| `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` | 5 | interrupts 5..15 may call `...FromISR`, 0..4 may not (architecture.md, 4.6) |
+| `configTOTAL_HEAP_SIZE` | 32 KB | stacks of all planned tasks take about 18 KB, plus queues and buffers |
+| `configCHECK_FOR_STACK_OVERFLOW` | 2 | without it an overflow silently damages other memory |
+| `configUSE_MALLOC_FAILED_HOOK` | 1 | without it `xTaskCreate()` can fail and nobody notices |
+| `configASSERT(x)` | `assert_failed(__FILE__, __LINE__)` | a bare `bkpt` without a debugger ends in a silent HardFault |
+| `configUSE_TRACE_FACILITY` | 1 | `uxTaskGetSystemState()` for `:tasks` |
+| `configQUEUE_REGISTRY_SIZE` | 8 | the debugger can show queues by name |
+| `configENABLE_BACKWARD_COMPATIBILITY` | 0 | old API names are not used |
+| `INCLUDE_vTaskSuspend` | 1 | without it `portMAX_DELAY` does not wait forever |
 
-In `sources/deps/FreeRTOS/CMakeLists.txt`, add `src/stream_buffer.c` and
-`src/event_groups.c`. In the LL `CMakeLists.txt`, enable `stm32f4xx_ll_spi.c`
-(and `stm32f4xx_ll_dma.c` for later). Also add
-`-ffunction-sections -fdata-sections` to all libraries.
+Not enabled on purpose: `vTaskDelete` (tasks live forever, architecture.md, chapter 7),
+recursive mutexes, counting semaphores, queue sets. If a function is missing, the
+build says `undefined reference` or `implicit declaration`: turn on its option in
+the config.
 
-In `main()`, call `NVIC_SetPriorityGrouping(0)` before creating any interrupt.
+The hooks are in `sources/app/src/hooks.c`. For now all of them call `panic()`:
+interrupts off, the LED toggles every 100 ms. To see the reason, stop the debugger
+there and look at the call stack.
+
+Still to do: in the LL `CMakeLists.txt`, enable `stm32f4xx_ll_spi.c` (and
+`stm32f4xx_ll_dma.c` for later).
+
+In `board_init()`, call `NVIC_SetPriorityGrouping(0)` before enabling any interrupt.
 
 
 ## 10. Tasks of stage 1 and stack sizing
@@ -1372,15 +1386,10 @@ New `main()` order:
 ```c
 int main(void)
 {
-    clock_init();                 /* 96 MHz, flash latency                    */
-    bsp_time_init();              /* DWT counter for timeouts                 */
-    NVIC_SetPriorityGrouping(0);
-    gpio_init();
-    uart1_init();                 /* console works from here on (polling)     */
+    if (ERROR_OK != board_init()) /* pins, 96 MHz, DWT, UART1, I2C1, SPI1     */
+        panic();                  /* fast LED blinking                        */
     log_init();                   /* log queue exists, LOGI() can be used now */
     LOGI("boot", "reset reason: %s", reset_reason_str());
-    i2c1_init();
-    spi1_init();
 
     ui_queue_init();
     log_start();                  /* task: owns the debug display */
@@ -1401,8 +1410,8 @@ Each step ends with something you can see. Commit after each step.
 
 1. **Fix I2C**: 400 kHz, timeouts, NACK, bus recovery. *Check:* the existing
    on/off demo blinks the debug display fast instead of slowly.
-2. **Restructure folders** into `bsp/`, `services/`, `ui/`; add `status_t` and
-   `pins.h`. *Check:* builds and behaves exactly as before.
+2. **Restructure folders** into `bsp/`, `services/`, `ui/`; add `ErrorCode` and
+   the pin table. **Done.** *Check:* builds and behaves exactly as before.
 3. **FreeRTOS config, hooks, HardFault handler, panic UART, reset reason.**
    *Check:* deliberately overflow a stack in a test task and see the message.
 4. **printf library + logger to UART only.** *Check:* boot lines with

@@ -1,0 +1,6 @@
+#ifndef CP_BOARD_CONFIG_H
+#define CP_BOARD_CONFIG_H
+
+#define BOARD_CPU_CLOCK_HZ 96000000ul
+
+#endif /* CP_BOARD_CONFIG_H */
