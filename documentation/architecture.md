@@ -360,8 +360,8 @@ Details are in stage 1.
    - `uxTaskGetStackHighWaterMark()` shows the minimum stack space a task has
      ever had left. Size each stack as (used + 25..50 % margin).
    - `xPortGetMinimumEverFreeHeapSize()` shows how close the heap came to empty.
-   - `make elfsize` and the map file (`build/rtos_sandbox.map`) show what takes
-     flash and RAM. `arm-none-eabi-nm --size-sort -S build/rtos_sandbox` lists the
+   - `make elfsize` and the map file (`build/push-buttons-phone.map`) show what takes
+     flash and RAM. `arm-none-eabi-nm --size-sort -S build/push-buttons-phone` lists the
      biggest symbols.
 5. **Detect overflows.** Keep `configCHECK_FOR_STACK_OVERFLOW 2` and
    `configUSE_MALLOC_FAILED_HOOK 1` enabled during development.
@@ -420,7 +420,7 @@ When something keeps failing, escalate step by step:
 - `vApplicationMallocFailedHook()`: prints "malloc failed".
 - `HardFault_Handler()`: prints the stacked PC and LR (the place where the crash
   happened) and the fault status registers CFSR, HFSR, BFAR, MMFAR. With the PC
-  value and `arm-none-eabi-addr2line -e build/rtos_sandbox 0x...` you get the
+  value and `arm-none-eabi-addr2line -e build/push-buttons-phone 0x...` you get the
   exact source line.
 - **Reset reason.** At boot, read `RCC->CSR` and log why the MCU restarted:
   power-on, pin reset, software reset, watchdog, brown-out. Then clear the flags.
@@ -438,27 +438,78 @@ have reported recently. Then a hang in any single task causes a reset.
 ## 9. Directory layout and naming
 
 ```
-rtos_sandbox/
-  CMakeLists.txt, Makefile, ReadMe.md
-  cmake/            toolchain file
-  linker/           linker script
-  startup/          startup assembly (vector table)
-  deps/             third-party code, never edited by hand
-                    (FreeRTOS, STM32CubeF4, u8g2, printf; later FatFs, MP3)
+push-buttons-phone/
+  Makefile, ReadMe.md
+  cmake/            toolchain file, common warning flags (cp-warnings)
   documentation/    these documents
-  include/          headers, the same folders as src/
-  src/
-    main.c          init order and task creation, nothing else
-    hooks.c         FreeRTOS hooks, fault handlers
-    bsp/            clock, gpio, uart1, i2c1, spi1, later uart2, spi2, i2s3, dma
-    drivers/        u8g2_port, later modem_io, sdcard, keypad
+  sources/          the firmware; every directory is a separate module
+    CMakeLists.txt  only the list of modules
+    app/            main.c: init order and task creation; FreeRTOS hooks
+    core/           error codes and common macros, no hardware
+    bsp/
+      include/bsp/  the contract: headers, the same for every board
+      blackpill_f411/
+        src/        clock, gpio, i2c, uart, system_stm32f4xx
+        startup/    startup assembly (vector table)
+        linker/     linker script
+        config/     FreeRTOSConfig.h
+    drivers/        SSD1306, later u8g2 port, modem_io, sdcard, keypad
     services/       log, console, input, later modem, storage, audio, settings
-    ui/             ui core, layout, strings, widgets/, screens/
-  tests/            host unit tests (stage 5)
+    ui/             ui core, layout, strings, widgets, screens
+    deps/           third-party code, never edited by hand
+                    (FreeRTOS, STM32CubeF4, u8g2, printf; later FatFs, MP3)
+  tests/            unit tests for the PC, a separate CMake project
   tools/            PC scripts: modem simulator, screenshot converter, test runner
 ```
 
-Naming conventions:
+### 9.1 Modules and who links whom
+
+A module is `CMakeLists.txt` + `src/` + `include/<module>/`. Headers are always
+included with the module name: `#include "bsp/uart.h"`, `#include "core/errors.h"`.
+This also avoids name clashes, for example `bsp/timers.h` and `timers.h` from
+FreeRTOS.
+
+| Target | Directory | Links to |
+|---|---|---|
+| `push-buttons-phone` | `app/` | `cp-board` and every module it uses |
+| `cp-ui` | `ui/` | `cp-services`, `u8g2` |
+| `cp-services` | `services/` | `cp-drivers`, `cp-bsp`, `free_rtos` |
+| `cp-drivers` | `drivers/` | `cp-bsp` |
+| `cp-board` | `bsp/<board>/` | `cp-bsp`, `stm32_ll` |
+| `cp-bsp` | `bsp/` | `cp-core` |
+| `cp-core` | `core/` | nothing |
+
+`cp-bsp` is only headers, `cp-board` is the code behind them. **Only `app` links
+`cp-board`.** All other modules know the contract but not the board, so the board
+can be replaced by another one, or by a fake one in tests.
+
+The startup file, the linker script and `FreeRTOSConfig.h` belong to the board,
+because they depend on the chip: memory sizes, interrupt vectors, CPU clock.
+
+### 9.2 How to add a board
+
+1. Copy `sources/bsp/blackpill_f411` to `sources/bsp/<board>`.
+2. Change the startup file, the linker script, `clock.c`, `gpio.c`,
+   `FreeRTOSConfig.h` and the chip name (`STM32F411xE`) in its `CMakeLists.txt`.
+   Keep the target names `cp-board` and `freertos_config`.
+3. `make clean && make BOARD=<board>`.
+
+If the CPU is not a Cortex-M4F, it also needs its own toolchain file (`-mcpu` and
+FPU flags; pass it with `make TOOLCHAIN=...`) and another FreeRTOS port in
+`deps/FreeRTOS/portable`.
+
+### 9.3 How to add a test
+
+`make test` builds `tests/` with the normal PC compiler and runs everything.
+
+1. Add the module with `add_subdirectory()` in `tests/CMakeLists.txt`.
+2. Write `tests/test_<module>.c` with its own `main()` that returns 0 on success.
+3. Add `add_executable()`, `target_link_libraries()` and `add_test()`.
+
+If the module calls bsp functions, write a fake: a `.c` file in `tests/` that
+includes the same `bsp/*.h` and, for example, stores the sent bytes in an array.
+
+### 9.4 Naming conventions
 
 - One module = one `.c` + one `.h` with the same name.
 - Every public function starts with the module name: `uart1_write()`,
@@ -466,7 +517,7 @@ Naming conventions:
 - Types end with `_t`: `status_t`, `ui_event_t`.
 - Macros and constants are UPPER_CASE.
 - Functions and variables used only inside one file are `static`.
-- Pin names live in one place (`include/bsp/pins.h`), not scattered as
+- Pin names live in one place (`pins.h` of the board), not scattered as
   `GPIOB, LL_GPIO_PIN_0` across the code.
 
 
@@ -474,7 +525,7 @@ Naming conventions:
 
 Thanks to the layers, a move to another board means:
 
-- **New bsp/**: ESP-IDF drivers instead of LL.
+- **New board in bsp/** (see 9.2): ESP-IDF drivers instead of LL.
 - **New u8g2 callbacks**: the same idea, other functions inside.
 - **services/ and ui/** stay almost the same, because ESP-IDF also uses FreeRTOS.
 
@@ -594,7 +645,8 @@ Found while reviewing the code before stage 1. Fixing them is part of stage 1.
   `i2c_init()`, a 1 KB frame takes about 23 ms instead of 1.8 s.
 - **PLLI2S was enabled with the comment "I2C"**: removed from `setup_clock()`.
   It comes back in stage 3 for I2S audio.
-- **`stream_buffer.c` was not built**: added to `deps/FreeRTOS/CMakeLists.txt`.
+- **`stream_buffer.c` was not built**: added to
+  `sources/deps/FreeRTOS/CMakeLists.txt`.
 - **Libraries were built without `-ffunction-sections -fdata-sections`**: the
   flags now reach LL, FreeRTOS and the executable through `stm32_cmsis` (see
   open item 4 for the remaining part).

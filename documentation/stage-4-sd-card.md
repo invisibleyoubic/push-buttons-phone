@@ -40,7 +40,7 @@ logs and other user files. It can play music from the card.
 
 ```
 storage service (task)      : requests from UI/other services, owns the card
-FatFs (deps/fatfs)          : FAT32 file system: files, folders, names
+FatFs (sources/deps/fatfs)  : FAT32 file system: files, folders, names
 diskio.c (drivers/)         : "read sector N", "write sector N" for FatFs
 sdcard_spi.c (drivers/)     : SD card protocol over SPI: init, read/write blocks
 spi2.c (bsp/)               : bytes over SPI2, later with DMA

@@ -10,8 +10,8 @@
             "type": "cortex-debug",
             "cwd": "${workspaceRoot}",
             "servertype": "openocd",
-            "executable": "${workspaceFolder}/build/rtos_sandbox",
-            "svdFile": "${workspaceFolder}/deps/STM32CubeF4/STM32F411.svd",
+            "executable": "${workspaceFolder}/build/push-buttons-phone",
+            "svdFile": "${workspaceFolder}/sources/deps/STM32CubeF4/STM32F411.svd",
             "device": "STM32F411xe",
             "interface": "swd",
             "overrideLaunchCommands": [

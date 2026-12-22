@@ -128,8 +128,9 @@ The numbers in brackets are task priorities.
 
 ## 4. Low-level drivers (bsp)
 
-The existing `setup.c`, `i2c.c` and `uart.c` move into `src/bsp/` and get the
-improvements below.
+The old `setup.c` is already split into `clock.c` and `gpio.c`. `i2c.c` and
+`uart.c` are moved to `sources/bsp/blackpill_f411/src/` unchanged and still need
+the improvements below.
 
 ### 4.1 A time base for timeouts
 
@@ -276,8 +277,8 @@ for crash messages.
 ### 5.2 Adding u8g2 to the build
 
 Copy the `csrc/` folder from the u8g2 repository
-(https://github.com/olikraus/u8g2) to `deps/u8g2/csrc/` and add a
-`deps/u8g2/CMakeLists.txt`:
+(https://github.com/olikraus/u8g2) to `sources/deps/u8g2/csrc/` and add a
+`sources/deps/u8g2/CMakeLists.txt`:
 
 ```cmake
 file(GLOB U8G2_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/csrc/*.c)
@@ -1230,7 +1231,7 @@ void log_write(log_level_t lvl, const char *tag, const char *fmt, ...)
   200-300 bytes of extra stack for it.
 - A FreeRTOS queue is safe with many senders, so all tasks can log.
 - `vsnprintf_` comes from a small standalone printf library
-  (https://github.com/eyalroz/printf, two files, put in `deps/printf/`). It does
+  (https://github.com/eyalroz/printf, two files, put in `sources/deps/printf/`). It does
   not use `malloc` and is safe to call from several tasks. The library expects
   a `putchar_()` function to exist; provide one (it can write to UART or do
   nothing).
@@ -1322,7 +1323,7 @@ debugger stops exactly there.
 
 ## 9. FreeRTOS configuration changes
 
-In `include/FreeRTOSConfig.h`:
+In `sources/bsp/blackpill_f411/config/FreeRTOSConfig.h`:
 
 | Setting | Now | New | Why |
 |---|---|---|---|
@@ -1337,7 +1338,7 @@ In `include/FreeRTOSConfig.h`:
 | `configQUEUE_REGISTRY_SIZE` | 0 | 8 | debuggers can show queues by name |
 | `configASSERT(x)` | bkpt | `assert_failed(__FILE__, __LINE__)` | prints where it failed |
 
-In `deps/FreeRTOS/CMakeLists.txt`, add `src/stream_buffer.c` and
+In `sources/deps/FreeRTOS/CMakeLists.txt`, add `src/stream_buffer.c` and
 `src/event_groups.c`. In the LL `CMakeLists.txt`, enable `stm32f4xx_ll_spi.c`
 (and `stm32f4xx_ll_dma.c` for later). Also add
 `-ffunction-sections -fdata-sections` to all libraries.
